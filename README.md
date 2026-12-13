@@ -81,7 +81,7 @@ AI answer scores are estimates of relevance, evidence, reasoning, and clarity on
 - Uploads are limited to one file of 5 MB, 12 PDF pages, and 40,000 extracted characters. Password-protected, corrupt, or image-only resumes produce a useful error; OCR is not included.
 - AI processing sends text to the configured provider. Browser dictation may send speech to the browser vendor’s recognition service. Review dictated text before submitting.
 - Session cookies are HttpOnly, SameSite=Lax, and Secure in production, with a 30-day lifetime. Session tokens are hashed in storage. Passwords use bcrypt.
-- Guest access depends on the browser cookie. Create an account to recover progress on another device. Password reset and email verification are not included in this release.
+- An account is required for every workspace. Sessions use an HttpOnly cookie; logging out revokes the current session. Password reset and email verification are not included in this release.
 - Delete interviews from **My interviews**, then remove associated resumes from **Resume lab**. An active interview prevents deletion of its source resume. Completed reports retain their submitted answers until that interview is deleted.
 
 ## Upgrading the old application
