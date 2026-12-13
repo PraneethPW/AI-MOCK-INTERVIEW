@@ -92,6 +92,6 @@ Existing Neon tables (`users`, `interviews`, `interview_answers`, `reports`) are
 
 The `frontend` directory deploys to Vercel as a Vite application. Its `vercel.json` proxies `/api/*` to the Railway API before applying the SPA fallback. API responses are not cached. The browser keeps same-origin HttpOnly cookies, so no cross-site cookies or public credential variables are required.
 
-Railway builds from the repository root using `railway.toml` and `backend/Dockerfile`. The image contains only the API runtime. Configure `NODE_ENV=production`, `PORT=5050`, `DATABASE_URL`, `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `TRUST_PROXY=1`, and `CLIENT_URL` with the exact deployed frontend origins. Public health checks use `/api/health`.
+Railway builds from the repository root using `backend/Dockerfile`, selected in the service build settings. The service healthcheck is `/api/health`, with restart on failure. The image contains only the API runtime. Configure `NODE_ENV=production`, `PORT=5050`, `DATABASE_URL`, `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `TRUST_PROXY=1`, and `CLIENT_URL` with the exact deployed frontend origins. Public health checks use `/api/health`.
 
 On Vercel use Root Directory `frontend`, Node 24, build command `npm run build`, output `dist`, and install command `cd .. && npm ci --ignore-scripts`. The frontend does not need the backend’s native SQLite dependency install scripts. If the Railway domain changes, update the proxy destination in `frontend/vercel.json`.
