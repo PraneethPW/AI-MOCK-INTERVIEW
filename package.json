@@ -1,0 +1,30 @@
+{
+  "name": "interprepai",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n api,web \"npm run dev -w backend\" \"npm run dev -w frontend -- --host 127.0.0.1 --port 5188\"",
+    "build": "npm run build -w frontend && npm run build -w backend",
+    "start": "npm run start -w backend",
+    "lint": "npm run lint -w frontend",
+    "test": "npm run test -w backend",
+    "test:e2e": "playwright test",
+    "check": "npm run lint && npm run build && npm test",
+    "format": "prettier --write frontend/src backend/src backend/test tests playwright.config.ts",
+    "format:check": "prettier --check frontend/src backend/src backend/test tests playwright.config.ts"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.0",
+    "concurrently": "^9.2.1",
+    "prettier": "^3.10.2"
+  }
+}

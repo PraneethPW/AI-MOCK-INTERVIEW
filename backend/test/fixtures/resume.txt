@@ -1,0 +1,7 @@
+Alex Morgan
+Software Engineer
+Skills: TypeScript, React, Node.js, PostgreSQL, Redis
+Experience
+Built a React dashboard for 2000 users. Designed a Node.js API and improved query latency with PostgreSQL indexes.
+Developed Taskflow, a real-time collaboration app using WebSockets and optimistic updates.
+Education: BSc Computer Science.

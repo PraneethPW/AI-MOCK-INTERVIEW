@@ -1,92 +1,178 @@
-import { Bell, LogOut, Menu, Search, Sparkles } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { api } from '../lib/api'
-import { navItems } from '../lib/data'
-
-export function AppShell() {
+import { NavLink, Link, Outlet, Navigate, useLocation } from 'react-router-dom'
+import { ArrowUpRight, FileText, House, LogOut, MessagesSquare, Menu, X, ShieldCheck } from 'lucide-react'
+import { api, ensureWorkspace, message, type Identity } from '../lib/api'
+import { ErrorMessage, Loading, Logo } from './UI'
+import { IdentityContext } from '../lib/identity'
+const navigation = [
+  { path: '/app', label: 'Overview', icon: House, end: true },
+  { path: '/app/resume', label: 'Resume lab', icon: FileText, end: false },
+  { path: '/app/history', label: 'My interviews', icon: MessagesSquare, end: false },
+]
+export default function AppShell() {
+  const [identity, setIdentity] = useState<Identity | null>(null)
+  const [error, setError] = useState('')
   const [open, setOpen] = useState(false)
-  const [user, setUser] = useState<{ name: string; email: string } | null>(null)
-  const navigate = useNavigate()
-
-  useEffect(() => {
-    api.get('/auth/me').then((res) => setUser(res.data)).catch(() => navigate('/login'))
-  }, [navigate])
-
-  const logout = () => {
-    localStorage.removeItem('vocavision_token')
-    navigate('/login')
+  const [checked, setChecked] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const [signingOut, setSigningOut] = useState(false)
+  const location = useLocation()
+  const load = () => {
+    setError('')
+    setChecked(false)
+    setAttempt((value) => value + 1)
   }
-
+  useEffect(() => {
+    let active = true
+    ensureWorkspace()
+      .then((user) => {
+        if (active) setIdentity(user)
+      })
+      .catch((e) => {
+        if (active) setError(message(e))
+      })
+      .finally(() => {
+        if (active) setChecked(true)
+      })
+    return () => {
+      active = false
+    }
+  }, [attempt])
+  useEffect(() => {
+    const expired = () => {
+      setIdentity(null)
+      setError('')
+      setChecked(true)
+    }
+    const accountChanged = (event: StorageEvent) => {
+      if (event.key === 'interprepai:auth-change') window.location.reload()
+    }
+    window.addEventListener('interprepai:session-expired', expired)
+    window.addEventListener('storage', accountChanged)
+    return () => {
+      window.removeEventListener('interprepai:session-expired', expired)
+      window.removeEventListener('storage', accountChanged)
+    }
+  }, [])
+  async function logout() {
+    if (signingOut) return
+    setSigningOut(true)
+    try {
+      await api('/auth/logout', { method: 'POST' })
+      try {
+        localStorage.setItem('interprepai:auth-change', crypto.randomUUID())
+      } catch {
+        /* Sign-out still works when browser storage is unavailable. */
+      }
+      window.location.replace('/')
+    } catch (e) {
+      setError(message(e))
+      setSigningOut(false)
+    }
+  }
+  if (checked && !identity && !error)
+    return (
+      <Navigate to="/login" replace state={{ from: location.pathname + location.search + location.hash }} />
+    )
+  if (!identity)
+    return (
+      <main className="fatal-error">
+        <Logo />
+        <ErrorMessage retry={load}>{error}</ErrorMessage>
+        {!error && <Loading label="Opening your personal workspace…" />}
+      </main>
+    )
   return (
-    <div className="mesh-bg min-h-screen text-white">
-      {open && <button aria-label="Close menu" className="fixed inset-0 z-40 bg-black/55 backdrop-blur-sm lg:hidden" onClick={() => setOpen(false)} />}
-      <aside className={`dark-glass fixed inset-y-0 left-0 z-50 flex w-[min(86vw,18rem)] flex-col border-r border-white/10 p-4 transition-transform duration-300 sm:p-5 lg:w-72 lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
-        <Link to="/" className="flex items-center gap-3">
-          <span className="grid h-11 w-11 place-items-center rounded-lg bg-mint text-ink shadow-glow">
-            <Sparkles size={22} />
-          </span>
-          <span>
-            <span className="block text-lg font-black">VocaVision AI</span>
-            <span className="block text-xs font-semibold uppercase tracking-[0.2em] text-white/50">Interview OS</span>
-          </span>
-        </Link>
-
-        <nav className="mt-9 space-y-2">
-          {navItems.map((item) => (
+    <div className="workspace">
+      <aside className={`sidebar ${open ? 'is-open' : ''}`}>
+        <div className="sidebar-brand">
+          <Logo />
+          <button
+            className="icon-button mobile-only"
+            aria-label="Close navigation"
+            onClick={() => setOpen(false)}
+          >
+            <X size={20} />
+          </button>
+        </div>
+        <p className="sidebar-label">YOUR PREPARATION SPACE</p>
+        <nav>
+          {navigation.map((item) => (
             <NavLink
-              key={item.href}
-              to={item.href}
+              key={item.path}
+              to={item.path}
+              end={item.end}
               onClick={() => setOpen(false)}
-              className={({ isActive }) =>
-                `shine-card flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-semibold transition ${isActive ? 'bg-white/15 text-white shadow-glow' : 'text-white/65 hover:bg-white/10 hover:text-white'}`
-              }
+              className={({ isActive }) => `side-link ${isActive ? 'active' : ''}`}
             >
               <item.icon size={19} />
               {item.label}
             </NavLink>
           ))}
         </nav>
-
-        <div className="shine-card mt-auto rounded-lg border border-white/10 bg-white/10 p-4 text-white">
-          <p className="text-sm font-bold">AI credits</p>
-          <p className="mt-1 text-xs text-white/65">OpenRouter usage this month</p>
-          <div className="mt-4 h-2 rounded-full bg-white/10">
-            <div className="h-full w-2/3 rounded-full bg-mint" />
-          </div>
+        <div className="sidebar-note">
+          <span className="mini-star">✳</span>
+          <h3>
+            Your story.
+            <br />
+            Told with confidence.
+          </h3>
+          <p>A little preparation today. A better conversation tomorrow.</p>
+          <Link to="/app/resume" className="text-button" onClick={() => setOpen(false)}>
+            Start practising <ArrowUpRight size={16} />
+          </Link>
+        </div>
+        <div className="sidebar-bottom">
+          <ShieldCheck size={16} />
+          <span>Your progress is saved privately</span>
         </div>
       </aside>
-
-      <header className="dark-glass fixed left-0 right-0 top-0 z-30 flex h-16 items-center justify-between border-b border-white/10 px-3 sm:h-20 sm:px-6 lg:left-72 lg:px-8">
-        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-          <button className="ghost-button grid h-10 w-10 place-items-center rounded-lg lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu">
-            <Menu size={20} />
-          </button>
-          <div className="hidden items-center gap-3 rounded-lg border border-white/10 bg-white/10 px-4 py-2.5 md:flex">
-            <Search size={18} className="text-white/45" />
-            <input className="w-72 border-0 bg-transparent text-sm text-white outline-none placeholder:text-white/40" placeholder="Search candidates, roles, reports" />
+      {open && (
+        <button className="sidebar-overlay" aria-label="Close navigation" onClick={() => setOpen(false)} />
+      )}
+      <div className="workspace-main">
+        <header className="workspace-header">
+          <div className="header-breadcrumb">
+            <button
+              className="icon-button mobile-only"
+              aria-label="Open navigation"
+              onClick={() => setOpen(true)}
+            >
+              <Menu size={21} />
+            </button>
+            <span>Workspace</span>
+            <span className="breadcrumb-divider">/</span>
+            <span>Make your next move.</span>
           </div>
-        </div>
-        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-          <button className="ghost-button grid h-10 w-10 place-items-center rounded-lg" aria-label="Notifications">
-            <Bell size={18} />
-          </button>
-          {user && (
-            <div className="hidden min-w-0 text-right sm:block">
-              <p className="truncate text-sm font-black">{user.name}</p>
-              <p className="truncate text-xs text-white/50">{user.email}</p>
-            </div>
-          )}
-          <button onClick={logout} className="neon-button hidden items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-bold sm:flex">
-            <LogOut size={17} />
-            Exit
-          </button>
-        </div>
-      </header>
-
-      <main className="min-h-screen px-3 pb-8 pt-20 sm:px-6 sm:pt-24 lg:pl-[19.5rem] lg:pr-8">
-        <Outlet />
-      </main>
+          <div className="account-area">
+            <span className="account-name" title={identity.name}>
+              {identity.name}
+            </span>
+            <span className="avatar" aria-hidden="true">
+              {identity.name.slice(0, 1)}
+            </span>
+            <button className="button button-small button-outline" onClick={logout} disabled={signingOut}>
+              <LogOut size={16} /> {signingOut ? 'Logging out…' : 'Log out'}
+            </button>
+          </div>
+        </header>
+        <main className="workspace-content">
+          <ErrorMessage retry={load}>{error}</ErrorMessage>
+          {identity ? (
+            <IdentityContext.Provider value={identity}>
+              <Outlet />
+            </IdentityContext.Provider>
+          ) : !error ? (
+            <Loading />
+          ) : null}
+        </main>
+        <footer className="workspace-footer">
+          <span>INTERPREPAI — Built for your next chapter.</span>
+          <Link to="/">
+            Back to home <ArrowUpRight size={13} />
+          </Link>
+        </footer>
+      </div>
     </div>
   )
 }

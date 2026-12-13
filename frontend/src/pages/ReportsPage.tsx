@@ -1,101 +1,216 @@
-import { Download, FileText, TrendingUp } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { AnalysisGrid } from '../components/AnalysisGrid'
-import { api, type Report } from '../lib/api'
-
-export function ReportsPage() {
-  const [reports, setReports] = useState<Report[]>([])
-
-  useEffect(() => {
-    api.get('/reports').then((res) => setReports(res.data))
-  }, [])
-
-  const data = useMemo(
-    () =>
-      reports.slice(0, 6).map((report) => ({
-        area: report.target_role.split(' ')[0],
-        score: Number(report.overall_score || 0),
-      })),
-    [reports],
-  )
-
-  return (
-    <div className="space-y-5 sm:space-y-6">
-      <div className="shine-card rounded-lg bg-ink p-5 text-white shadow-glow sm:p-8">
-        <p className="text-sm font-black uppercase tracking-[0.16em] text-mint">Saved candidate analytics</p>
-        <div className="mt-3 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
-            <h1 className="page-title text-3xl font-black">Performance reports</h1>
-            <p className="mt-2 max-w-2xl text-white/65">Reports are generated after completing an interview and stored in Postgres with strengths, risks, recommendation, and final score.</p>
-          </div>
-          <button onClick={() => window.print()} className="neon-button inline-flex w-full items-center justify-center gap-2 rounded-lg px-5 py-3 text-sm font-black sm:w-auto"><Download size={18} /> Print / PDF</button>
-        </div>
+import LocalRecordings from '../components/LocalRecordings'
+import { Link, useParams } from 'react-router-dom'
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Check,
+  Download,
+  FileText,
+  MessagesSquare,
+  MoveUpRight,
+  Sparkles,
+} from 'lucide-react'
+import { ErrorMessage, Loading, ModeBadge, PageTitle } from '../components/UI'
+import { date, type Interview } from '../lib/api'
+import { useResource } from '../lib/useResource'
+function download(interview: Interview) {
+  const report = interview.report!
+  const lines = [
+    `# INTERPREPAI — ${interview.role}`,
+    date(interview.createdAt),
+    `Mode: ${report.mode}`,
+    report.score === null
+      ? 'Practice observations (unscored)'
+      : `Practice coaching estimate: ${report.score}/100`,
+    '',
+    report.summary,
+    '',
+    '## What came through',
+    ...report.strengths.map((s) => `- ${s}`),
+    '',
+    '## Room to grow',
+    ...report.improvements.map((s) => `- ${s}`),
+    '',
+    '## Your next steps',
+    ...report.nextSteps.map((s, i) => `${i + 1}. ${s}`),
+    '',
+    '## Conversation',
+    ...interview.answers.flatMap((a, i) => [
+      `### Question ${i + 1}`,
+      interview.questions.find((q) => q.id === a.questionId)?.text || '',
+      '',
+      a.text,
+      '',
+      `Answer mode: ${a.mode}`,
+      a.feedback.score === null ? 'Unscored' : `Practice estimate: ${a.feedback.score}/100`,
+      ...a.feedback.improvements.map((s) => `- ${s}`),
+      '',
+    ]),
+  ]
+  const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' }))
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = `interprepai-${interview.role.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${interview.id.slice(0, 8)}.md`
+  anchor.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+export default function ReportsPage() {
+  const { id } = useParams()
+  const resource = useResource<Interview>(`/interviews/${id}`)
+  if (resource.error) return <ErrorMessage retry={resource.reload}>{resource.error}</ErrorMessage>
+  if (!resource.data) return <Loading label="Bringing your feedback together…" />
+  const interview = resource.data
+  const report = interview.report
+  if (!report)
+    return (
+      <div className="empty-state">
+        <FileText size={32} />
+        <h1>Your feedback is still ahead.</h1>
+        <p>Finish your conversation to see your report.</p>
+        <Link className="button button-dark" to={`/app/interviews/${id}`}>
+          Continue interview <ArrowUpRight size={17} />
+        </Link>
       </div>
-
-      <section className="grid gap-4 lg:grid-cols-[0.85fr_1.15fr]">
-        <div className="shine-card app-card shine-card rounded-lg p-4 sm:p-5">
-          <p className="text-sm font-black uppercase tracking-[0.16em] text-slate-500">Report scores</p>
-          <div className="mt-5 h-80">
-            {data.length ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="area" tickLine={false} axisLine={false} />
-                  <YAxis tickLine={false} axisLine={false} />
-                  <Tooltip />
-                  <Bar dataKey="score" fill="#07111f" radius={[6, 6, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+    )
+  const aiScores = interview.answers.filter((a) => a.mode === 'ai' && a.feedback.score !== null).length
+  return (
+    <>
+      <Link to="/app/history" className="text-button back-link">
+        <ArrowLeft size={15} /> My interviews
+      </Link>
+      <PageTitle
+        eyebrow="03 / A LITTLE MORE PREPARED"
+        title="Every answer moves you forward."
+        description={`${interview.role} · ${date(interview.createdAt)} · ${interview.answers.length} answers`}
+      >
+        <button className="button button-outline" onClick={() => download(interview)}>
+          <Download size={17} /> Download report
+        </button>
+      </PageTitle>
+      <div className="report-overview">
+        <div className="report-score">
+          <span className="eyebrow">
+            {report.score === null ? 'PRACTICE OBSERVATIONS' : 'PRACTICE COACHING ESTIMATE'}
+          </span>
+          <div>
+            {report.score === null ? (
+              <MessagesSquare size={52} />
             ) : (
-              <div className="grid h-full place-items-center rounded-lg bg-slate-50 text-center text-sm font-bold text-slate-500">Complete an interview to create your first report.</div>
+              <>
+                <strong>{report.score}</strong>
+                <span>/ 100</span>
+              </>
             )}
           </div>
+          <p>
+            {report.score === null
+              ? 'A conversation to learn from.'
+              : `Based on ${aiScores} AI-evaluated ${aiScores === 1 ? 'answer' : 'answers'}.`}
+          </p>
         </div>
-        <div className="shine-card app-card shine-card overflow-hidden rounded-lg">
-          <div className="flex items-center justify-between border-b border-black/5 p-5">
-            <h2 className="text-xl font-black">Generated reports</h2>
-            <TrendingUp size={20} />
-          </div>
-          <div className="divide-y divide-black/5">
-            {reports.length === 0 && <p className="p-6 text-sm font-bold text-slate-500">No reports yet. Finish an interview and the final AI report will appear here.</p>}
-            {reports.map((report) => (
-              <article key={report.id} className="p-5">
-                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
-                  <div>
-                    <h3 className="mobile-safe-text text-lg font-black">{report.title}</h3>
-                    <p className="mt-1 text-sm font-bold text-slate-500">{report.target_role} - {new Date(report.created_at).toLocaleString()}</p>
-                  </div>
-                  <span className="rounded-md bg-mint/15 px-3 py-1 text-sm font-black">{Number(report.overall_score || 0)}%</span>
-                </div>
-                <p className="mt-4 leading-7 text-slate-600">{report.summary}</p>
-                <div className="mt-4 grid gap-3 md:grid-cols-2">
-                  <div>
-                    <p className="text-sm font-black uppercase tracking-[0.12em] text-slate-500">Strengths</p>
-                    <div className="mt-2 flex flex-wrap gap-2">{report.strengths?.map((item) => <span key={item} className="rounded-md bg-mint/10 px-2 py-1 text-xs font-bold">{item}</span>)}</div>
-                  </div>
-                  <div>
-                    <p className="text-sm font-black uppercase tracking-[0.12em] text-slate-500">Risks</p>
-                    <div className="mt-2 flex flex-wrap gap-2">{report.risks?.map((item) => <span key={item} className="rounded-md bg-coral/10 px-2 py-1 text-xs font-bold">{item}</span>)}</div>
-                  </div>
-                </div>
-                <p className="mobile-safe-text mt-4 inline-flex items-center gap-2 rounded-md bg-slate-100 px-3 py-2 font-bold"><FileText size={14} /> {report.recommendation}</p>
-                {report.analysis && (
-                  <div className="mt-5">
-                    <AnalysisGrid
-                      communicationSkills={report.analysis.communicationSkills}
-                      technicalKnowledge={report.analysis.technicalKnowledge}
-                      confidenceBehavior={report.analysis.confidenceBehavior}
-                      overallEvaluation={report.analysis.overallEvaluation}
-                    />
-                  </div>
-                )}
-              </article>
+        <div className="report-summary">
+          <ModeBadge mode={report.mode} />
+          <h2>Your story, reflected back.</h2>
+          <p>{report.summary}</p>
+          <span className="report-disclaimer">
+            Coaching feedback for practice. Scores reflect answer content and are not hiring predictions.
+          </span>
+        </div>
+      </div>
+      <div className="report-feedback-grid">
+        <section className="panel feedback-positive">
+          <span className="section-icon">
+            <Check size={20} />
+          </span>
+          <h2>What came through.</h2>
+          <ul>
+            {report.strengths.map((s, i) => (
+              <li key={i}>
+                <span>0{i + 1}</span>
+                {s}
+              </li>
             ))}
-          </div>
+          </ul>
+        </section>
+        <section className="panel feedback-growth">
+          <span className="section-icon">
+            <MoveUpRight size={20} />
+          </span>
+          <h2>Room to grow.</h2>
+          <ul>
+            {report.improvements.map((s, i) => (
+              <li key={i}>
+                <span>0{i + 1}</span>
+                {s}
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+      <section className="panel report-next">
+        <div>
+          <p className="eyebrow">TURN FEEDBACK INTO PROGRESS</p>
+          <h2>Your next small steps.</h2>
         </div>
+        <ol>
+          {report.nextSteps.map((s, i) => (
+            <li key={i}>
+              <span>{i + 1}</span>
+              {s}
+            </li>
+          ))}
+        </ol>
+        <Link
+          className="button button-dark"
+          to={`/app/interview?resume=${interview.resumeId}&role=${encodeURIComponent(interview.role)}`}
+        >
+          Put it into practice <ArrowUpRight size={18} />
+        </Link>
       </section>
-    </div>
+      <LocalRecordings interview={interview} />
+      <section className="answer-review">
+        <div className="panel-heading">
+          <div>
+            <p className="eyebrow">THE DETAILS MATTER</p>
+            <h2>Your conversation, revisited.</h2>
+          </div>
+          <Sparkles size={22} />
+        </div>
+        {interview.answers.map((answer, i) => (
+          <details className="panel answer-review-item" key={answer.id} open={i === 0}>
+            <summary>
+              <span>{String(i + 1).padStart(2, '0')}</span>
+              <strong>{interview.questions.find((q) => q.id === answer.questionId)?.text}</strong>
+              <span className="review-score">
+                {answer.feedback.score === null ? 'Unscored' : `${answer.feedback.score}/100`}
+              </span>
+            </summary>
+            <div className="review-content">
+              <span className="eyebrow">YOUR ANSWER</span>
+              <p className="answer-text">{answer.text}</p>
+              <ModeBadge mode={answer.mode} />
+              <div className="review-feedback">
+                <div>
+                  <h3>What worked</h3>
+                  <ul>
+                    {answer.feedback.strengths.map((s, j) => (
+                      <li key={j}>{s}</li>
+                    ))}
+                  </ul>
+                </div>
+                <div>
+                  <h3>Try next time</h3>
+                  <ul>
+                    {answer.feedback.improvements.map((s, j) => (
+                      <li key={j}>{s}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </details>
+        ))}
+      </section>
+    </>
   )
 }
-
