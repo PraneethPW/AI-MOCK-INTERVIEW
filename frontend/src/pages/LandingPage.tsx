@@ -1,264 +1,537 @@
-import { ArrowRight, CheckCircle2, Layers3, MessageSquareText, Play, Quote, ScanFace, ShieldCheck, Sparkles, Star, TrendingUp, Zap } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { HeroScene } from '../components/HeroScene'
-import { features, standout } from '../lib/data'
-
-const proofNumbers = [
-  { value: '42%', label: 'faster answer improvement after guided retries' },
-  { value: '91%', label: 'average confidence signal in completed practice rounds' },
-  { value: '6 min', label: 'to generate a recruiter-style report' },
-  { value: '4x', label: 'more structured feedback than normal mock calls' },
+import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion'
+import {
+  ArrowDown,
+  ArrowRight,
+  ArrowUpRight,
+  AudioLines,
+  Check,
+  CheckCheck,
+  ChevronDown,
+  FileText,
+  Menu,
+  MessageCircle,
+  MoveUpRight,
+  Plus,
+  Sparkles,
+  X,
+} from 'lucide-react'
+import { Logo } from '../components/UI'
+import { Orb } from '../components/Orb'
+const faqs = [
+  [
+    'How does a resume become an interview?',
+    'Upload a PDF, DOCX, or TXT resume, or paste its text. INTERPREPAI identifies the experience and skills in it, then uses those details to create your first question. Add a target role and job description to focus the session.',
+  ],
+  [
+    'Does it actually ask follow-up questions?',
+    'Yes. The interviewer receives your resume, earlier questions, and answer history. It asks follow-ups about details in your answer, then moves to another relevant topic. You can choose a 4, 6, or 8 question session, including follow-ups.',
+  ],
+  [
+    'Can I speak my answers?',
+    'You can type every answer. In browsers that support speech recognition, you can also dictate, review the transcript, and submit it. Speech recognition may use your browser’s speech service. Audio and camera recordings are not stored by INTERPREPAI.',
+  ],
+  [
+    'What happens to my resume?',
+    'The extracted text is stored in your private workspace. When AI is enabled, resume text and interview answers are sent to the configured AI provider to generate questions and feedback. You can delete your resume and sessions from your workspace.',
+  ],
+  [
+    'Do I need an account to start?',
+    'You can begin in a guest workspace. Its history stays accessible in this browser for the session lifetime. Create an account to return from another device. Without an AI connection, clearly labelled practice mode remains available.',
+  ],
 ]
-
-const testimonials = [
-  {
-    quote: 'The report felt like something a real hiring panel would write. It showed exactly where my answer sounded shallow.',
-    name: 'Aarav Mehta',
-    role: 'Full Stack Intern Candidate',
-  },
-  {
-    quote: 'The AI follow-up questions exposed weak spots in system design that I would never catch by practicing alone.',
-    name: 'Mira Shah',
-    role: 'React Developer',
-  },
-  {
-    quote: 'I used it to screen project explanations. The scoring reasons made feedback much easier to trust.',
-    name: 'Dev Rao',
-    role: 'Campus Recruiter',
-  },
-]
-
-const analysisCards = [
-  { label: 'Communication', value: '88', detail: 'Grammar, fluency, relevance', color: 'bg-mint' },
-  { label: 'Technical depth', value: '84', detail: 'Keywords, concepts, correctness', color: 'bg-cyan' },
-  { label: 'Behavior', value: '91', detail: 'Eye contact, posture, confidence', color: 'bg-coral' },
-]
-
-const pipeline = [
-  { icon: MessageSquareText, title: 'AI asks', text: 'Five adaptive questions built from the target role.' },
-  { icon: ScanFace, title: 'Student answers', text: 'Responses are scored with NLP and visual-signal context.' },
-  { icon: Layers3, title: 'Report lands', text: 'Strengths, gaps, score, and improvement plan are saved.' },
-]
-
-export function LandingPage() {
+export default function LandingPage() {
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [faqOpen, setFaqOpen] = useState<number | null>(0)
+  const section = useRef<HTMLElement>(null)
+  const reduced = useReducedMotion()
+  const { scrollYProgress } = useScroll()
+  const { scrollYProgress: heroProgress } = useScroll({
+    target: section,
+    offset: ['start start', 'end start'],
+  })
+  const sceneY = useTransform(heroProgress, [0, 1], [0, reduced ? 0 : 100])
+  const sceneRotate = useTransform(heroProgress, [0, 1], [0, reduced ? 0 : -5])
   return (
-    <div className="mesh-bg page-shell min-h-screen overflow-hidden text-white">
-      <header className="dark-glass fixed left-0 right-0 top-0 z-50 border-b border-white/10">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-3 sm:h-20 sm:px-6 lg:px-8">
-          <Link to="/" className="flex items-center gap-3">
-            <span className="grid h-10 w-10 place-items-center rounded-lg bg-mint text-ink shadow-glow sm:h-11 sm:w-11">
-              <Sparkles size={22} />
-            </span>
-            <span className="text-base font-black sm:text-lg">VocaVision AI</span>
+    <div className="landing">
+      <motion.div className="scroll-progress" style={{ scaleX: scrollYProgress }} />
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
+      <header className="landing-header">
+        <Logo />
+        <nav className={menuOpen ? 'nav-open' : ''} aria-label="Main navigation">
+          <a href="#how-it-works" onClick={() => setMenuOpen(false)}>
+            How it works
+          </a>
+          <a href="#features" onClick={() => setMenuOpen(false)}>
+            The experience
+          </a>
+          <a href="#faq" onClick={() => setMenuOpen(false)}>
+            FAQs
+          </a>
+        </nav>
+        <div className="nav-actions">
+          <Link to="/login" className="sign-in-link">
+            Log in
           </Link>
-          <nav className="hidden items-center gap-7 text-sm font-bold text-white/65 md:flex">
-            <a href="#features">Features</a>
-            <a href="#workflow">Workflow</a>
-            <a href="#platform">Platform</a>
-          </nav>
-          <div className="flex items-center gap-2">
-            <Link to="/login" className="ghost-button rounded-lg px-3 py-2 text-xs font-bold sm:px-4 sm:py-2.5 sm:text-sm">Login</Link>
-            <Link to="/signup" className="neon-button rounded-lg px-3 py-2 text-xs font-bold sm:px-4 sm:py-2.5 sm:text-sm">Start free</Link>
-          </div>
+          <Link to="/app/resume" className="button button-dark button-small">
+            Get started <ArrowUpRight size={16} />
+          </Link>
+          <button
+            className="icon-button mobile-only"
+            onClick={() => setMenuOpen(!menuOpen)}
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={menuOpen}
+          >
+            {menuOpen ? <X size={22} /> : <Menu size={22} />}
+          </button>
         </div>
       </header>
-
-      <main className="pt-16 sm:pt-24">
-        <section className="noise relative mx-auto grid min-h-[calc(100vh-4rem)] max-w-7xl items-center gap-8 px-3 pb-14 pt-7 sm:min-h-[calc(100vh-6rem)] sm:px-6 sm:pb-20 sm:pt-8 lg:grid-cols-[1.05fr_0.95fr] lg:px-8">
-          <div className="absolute right-8 top-16 hidden h-28 w-28 rotate-12 border border-white/10 bg-white/5 lg:block" />
-          <div className="absolute bottom-16 left-8 hidden h-20 w-44 -rotate-6 border border-coral/20 bg-coral/10 lg:block" />
-          <div className="relative z-10">
-            <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-white/10 bg-white/10 px-3 py-2 text-[10px] font-black uppercase tracking-[0.12em] text-white/70 sm:text-xs sm:tracking-[0.16em]">
-              <ShieldCheck size={15} className="text-mint" />
-              AI mock interviews with explainable scoring
-            </div>
-            <h1 className="hero-title mt-7 max-w-4xl text-5xl font-black leading-[0.95] tracking-normal text-white sm:text-6xl lg:text-7xl">
-              VocaVision AI
-            </h1>
-            <p className="mt-5 max-w-2xl text-base font-medium leading-7 text-white/65 sm:mt-6 sm:text-xl sm:leading-8">
-              A modern interview intelligence platform that combines NLP, computer vision, voice analytics, and recruiter-ready reporting for serious candidate preparation.
-            </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Link to="/signup" className="neon-button inline-flex items-center justify-center gap-2 rounded-lg px-6 py-4 text-sm font-black">
-                Start a real interview <ArrowRight size={18} />
+      <main id="main">
+        <section className="hero section-wrap" ref={section}>
+          <div className="hero-copy">
+            <motion.div
+              initial={reduced ? false : { opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="hero-eyebrow"
+            >
+              <span className="status-dot" />
+              AI RESUME &amp; INTERVIEW PLATFORM
+            </motion.div>
+            <motion.h1
+              initial={reduced ? false : { opacity: 0, y: 25 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.12, duration: 0.7 }}
+            >
+              Big ambitions.
+              <br />
+              Better answers.
+              <br />
+              <span className="hero-accent">
+                Your next move.
+                <svg viewBox="0 0 460 18" preserveAspectRatio="none" aria-hidden="true">
+                  <path d="M3 13Q200-4 454 7" />
+                </svg>
+              </span>
+            </motion.h1>
+            <motion.p
+              className="hero-description"
+              initial={reduced ? false : { opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.22 }}
+            >
+              Your resume tells a story. Let’s make sure you can tell it.
+              <br className="desktop-only" /> Turn your experience into a personalised AI interview
+              <br className="desktop-only" /> that listens, follows up, and helps you grow.
+            </motion.p>
+            <div className="hero-buttons">
+              <Link to="/app/resume" className="button button-dark button-large">
+                Prepare for your next move <ArrowUpRight size={20} />
               </Link>
-              <Link to="/interview" className="ghost-button inline-flex items-center justify-center gap-2 rounded-lg px-6 py-4 text-sm font-black">
-                <Play size={18} /> Try interview room
-              </Link>
+              <a href="#how-it-works" className="circle-link">
+                <span>
+                  <ArrowDown size={18} />
+                </span>
+                See how it works
+              </a>
             </div>
-            <div className="mt-8 grid max-w-2xl grid-cols-2 gap-3 sm:mt-9 sm:grid-cols-4">
-              {['NLP score', 'CV signals', 'OpenRouter AI', 'Neon Postgres'].map((item) => (
-                <div key={item} className="glass shine-card rounded-lg p-3 text-sm font-bold text-white/75">
-                  <CheckCircle2 size={16} className="mb-2 text-mint" />
-                  {item}
-                </div>
-              ))}
-            </div>
-            <div className="mt-6 grid max-w-2xl grid-cols-1 gap-3 sm:mt-8 sm:grid-cols-2">
-              {proofNumbers.slice(0, 2).map((item) => (
-                <div key={item.value} className="metric-card rounded-lg p-4">
-                  <p className="text-3xl font-black">{item.value}</p>
-                  <p className="mt-1 text-sm font-semibold leading-5 text-white/60">{item.label}</p>
-                </div>
-              ))}
+            <div className="hero-fine">
+              <span>
+                <Check size={14} /> Start without an account
+              </span>
+              <span>
+                <Check size={14} /> Made around your resume
+              </span>
             </div>
           </div>
-
-          <div className="relative h-[390px] min-h-[360px] sm:h-[460px] sm:min-h-[420px] lg:h-[620px]">
-            <HeroScene />
-            <div className="glass shine-card absolute left-3 right-3 top-4 rounded-lg p-3 shadow-card sm:left-auto sm:right-8 sm:top-8 sm:w-72 sm:p-4">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-black uppercase tracking-[0.16em] text-white/50">AI interviewer</p>
-                <span className="rounded-md bg-mint/20 px-2 py-1 text-xs font-black text-ink">Live</span>
+          <motion.div
+            className="hero-visual"
+            style={{ y: sceneY, rotate: sceneRotate }}
+            initial={reduced ? false : { opacity: 0, scale: 0.94 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.8 }}
+          >
+            <div className="scene-coordinate">01 / YOUR POTENTIAL, IN MOTION</div>
+            <div className="scene-grid" />
+            <div className="scene-radial" />
+            <Orb />
+            <div className="float-card resume-float">
+              <div className="float-icon">
+                <FileText size={20} />
               </div>
-              <div className="mt-4 space-y-3">
-                <div className="rounded-lg bg-ink p-3 text-white">
-                  <p className="text-xs font-bold text-mint">Question 3/5</p>
-                  <p className="mt-2 text-sm font-semibold leading-5">Explain one production tradeoff in your architecture.</p>
-                </div>
-                <div className="ml-8 rounded-lg bg-white/10 p-3 text-sm font-semibold leading-5 text-white/75 shadow-sm">
-                  I would separate real-time scoring from final reporting using a queued worker...
-                </div>
+              <div>
+                <strong>Your experience.pdf</strong>
+                <span>Not just read. Understood.</span>
               </div>
+              <span className="file-check">
+                <Check size={13} />
+              </span>
             </div>
-            <div className="dark-glass absolute bottom-4 left-3 right-3 rounded-lg p-3 text-white shadow-glow sm:bottom-8 sm:left-8 sm:right-auto sm:w-80 sm:p-4">
-              <p className="text-xs font-black uppercase tracking-[0.18em] text-mint">Live analysis</p>
-              <p className="mt-2 text-2xl font-black">Confidence 91%</p>
-              <div className="mt-4 grid grid-cols-3 gap-2 text-center text-xs font-bold">
-                <span className="rounded-md bg-white/10 p-2">Eye 84</span>
-                <span className="rounded-md bg-white/10 p-2">Pace 88</span>
-                <span className="rounded-md bg-white/10 p-2">Fit A-</span>
-              </div>
+            <div className="orbit-label">
+              <span className="status-dot" />
+              PERSONALISED TO YOU
             </div>
-            <div className="glass shine-card absolute bottom-28 right-2 hidden w-72 rounded-lg p-4 shadow-card sm:block">
-              <p className="text-xs font-black uppercase tracking-[0.16em] text-white/50">Score breakdown</p>
-              <div className="mt-4 space-y-3">
-                {analysisCards.map((item) => (
-                  <div key={item.label}>
-                    <div className="flex items-center justify-between text-sm font-black">
-                      <span>{item.label}</span>
-                      <span>{item.value}%</span>
-                    </div>
-                    <div className="mt-2 h-2 rounded-full bg-white/10">
-                      <div className={`h-full rounded-full ${item.color}`} style={{ width: `${item.value}%` }} />
-                    </div>
-                    <p className="mt-1 text-xs font-semibold text-white/45">{item.detail}</p>
-                  </div>
+            <div className="float-card question-float">
+              <div className="question-float-label">
+                <AudioLines size={16} />
+                <span>YOUR AI INTERVIEWER</span>
+                <span className="live-dot" />
+              </div>
+              <p>
+                “You built this. What was the
+                <br className="desktop-only" /> toughest decision you made?”
+              </p>
+              <div className="waveform">
+                {[
+                  12, 20, 31, 18, 38, 25, 14, 32, 44, 23, 35, 18, 27, 39, 16, 29, 20, 35, 13, 23, 31, 15, 24,
+                  12,
+                ].map((h, i) => (
+                  <i key={i} style={{ height: h, animationDelay: `${i * 0.08}s` }} />
                 ))}
+                <span>Listening to your story</span>
               </div>
             </div>
+            <div className="scene-bottom">
+              <span>BUILT ON YOUR EXPERIENCE.</span>
+              <MoveUpRight size={18} />
+            </div>
+          </motion.div>
+        </section>
+        <section className="promise-strip section-wrap">
+          <span className="eyebrow">
+            A LITTLE PRACTICE.
+            <br />A DIFFERENT POSSIBILITY.
+          </span>
+          <div>
+            <FileText size={20} />
+            <span>Resume aware</span>
+          </div>
+          <div>
+            <MessageCircle size={20} />
+            <span>Conversation driven</span>
+          </div>
+          <div>
+            <Sparkles size={20} />
+            <span>Feedback that moves you</span>
           </div>
         </section>
-
-        <section className="py-12 text-white sm:py-16">
-          <div className="mx-auto grid max-w-7xl gap-4 px-3 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">
-            {proofNumbers.map((item) => (
-              <div key={item.value} className="metric-card group rounded-lg p-6 transition hover:-translate-y-1">
-                <div className="flex items-center justify-between">
-                  <TrendingUp className="text-mint" size={22} />
-                  <Zap className="text-amber opacity-0 transition group-hover:opacity-100" size={18} />
+        <section id="how-it-works" className="process-section section-wrap">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">
+                <span className="tiny-square" /> THE PROCESS
+              </p>
+              <h2>
+                From “looks good on paper”
+                <br />
+                to <span className="serif">“let’s talk.”</span>
+              </h2>
+            </div>
+            <p>
+              Three simple steps.
+              <br />
+              One more prepared version of you.
+            </p>
+          </div>
+          <div className="steps-grid">
+            {[
+              {
+                n: '01',
+                title: 'Bring your story.',
+                text: 'Upload your resume. We connect the dots between your skills, projects, and experience.',
+                icon: FileText,
+                tag: 'PDF, DOCX OR TXT',
+                cls: 'step-resume',
+              },
+              {
+                n: '02',
+                title: 'Have a real conversation.',
+                text: 'Practise questions about your actual experience, with follow-ups that go a little deeper.',
+                icon: MessageCircle,
+                tag: 'ADAPTS WITH EVERY ANSWER',
+                cls: 'step-chat',
+              },
+              {
+                n: '03',
+                title: 'Make your next leap.',
+                text: 'See what landed, what needs work, and exactly what to practise before the real thing.',
+                icon: MoveUpRight,
+                tag: 'CLEAR, ACTIONABLE FEEDBACK',
+                cls: 'step-feedback',
+              },
+            ].map((step, i) => (
+              <motion.article
+                className={`step-card ${step.cls}`}
+                key={step.n}
+                initial={reduced ? false : { opacity: 0, y: 30 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{ delay: i * 0.1 }}
+              >
+                <div className="step-top">
+                  <span>{step.n}</span>
+                  <step.icon size={20} />
                 </div>
-                <p className="mt-5 text-4xl font-black">{item.value}</p>
-                <p className="mt-2 text-sm font-semibold leading-6 text-white/65">{item.label}</p>
-              </div>
+                <div className="step-illustration" aria-hidden="true">
+                  {i === 0 ? (
+                    <div className="mini-resume">
+                      <div className="mini-avatar" />
+                      <b>YOUR STORY</b>
+                      <i />
+                      <i />
+                      <i />
+                      <div className="mini-tags">
+                        <span>Skills</span>
+                        <span>Experience</span>
+                      </div>
+                      <span className="mini-resume-tick">
+                        <Check size={20} />
+                      </span>
+                    </div>
+                  ) : i === 1 ? (
+                    <div className="mini-conversation">
+                      <span>Tell me about your project.</span>
+                      <span>I built a better way to…</span>
+                      <span>What made you choose that?</span>
+                    </div>
+                  ) : (
+                    <div className="mini-growth">
+                      <div className="growth-bars">
+                        {[30, 44, 38, 62, 78, 96].map((h, j) => (
+                          <span key={j} style={{ height: h }} />
+                        ))}
+                      </div>
+                      <div className="growth-caption">
+                        <ArrowUpRight size={17} /> A little better. Every time.
+                      </div>
+                    </div>
+                  )}
+                </div>
+                <span className="card-tag">{step.tag}</span>
+                <h3>{step.title}</h3>
+                <p>{step.text}</p>
+              </motion.article>
             ))}
           </div>
         </section>
-
-        <section className="py-14 sm:py-20">
-          <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8">
-            <div className="dark-glass overflow-hidden rounded-lg text-white shadow-glow">
-              <div className="grid gap-0 lg:grid-cols-[0.8fr_1.2fr]">
-                <div className="p-6 sm:p-8">
-                  <p className="text-sm font-black uppercase tracking-[0.18em] text-mint">How it feels</p>
-                  <h2 className="mt-3 text-4xl font-black leading-tight">A polished AI interview room, not a boring form.</h2>
-                  <p className="mt-4 leading-7 text-white/65">The student talks to an AI assistant, gets adaptive follow-up questions, and leaves with a visual, recruiter-style performance report.</p>
-                </div>
-                <div className="grid gap-3 bg-white/5 p-4 sm:grid-cols-3 sm:p-6">
-                  {pipeline.map((item, index) => (
-                    <article key={item.title} className="relative rounded-lg border border-white/10 bg-white/10 p-5">
-                      <span className="absolute right-4 top-4 text-5xl font-black text-white/5">0{index + 1}</span>
-                      <item.icon className="text-amber" size={26} />
-                      <h3 className="mt-5 text-xl font-black">{item.title}</h3>
-                      <p className="mt-3 text-sm font-semibold leading-6 text-white/65">{item.text}</p>
-                    </article>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section id="features" className="py-14 sm:py-20">
-          <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8">
-            <div className="max-w-2xl">
-              <p className="text-sm font-black uppercase tracking-[0.18em] text-coral">Product modules</p>
-              <h2 className="page-title mt-3 text-4xl font-black">A complete interview operating system, not a one-page toy.</h2>
-            </div>
-            <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {features.map((feature, index) => (
-                <article key={feature.title} className="shine-card group relative overflow-hidden rounded-lg border border-white/10 bg-white/10 p-6 shadow-card transition hover:-translate-y-1 hover:shadow-glow">
-                  <div className={`absolute right-0 top-0 h-16 w-16 rounded-bl-lg ${['bg-mint/20', 'bg-cyan/20', 'bg-coral/20', 'bg-amber/20'][index]}`} />
-                  <span className="relative grid h-12 w-12 place-items-center rounded-lg bg-white shadow-sm">
-                    <feature.icon className="text-ink" size={28} />
+        <section id="features" className="feature-section">
+          <div className="section-wrap feature-inner">
+            <div className="feature-copy">
+              <p className="eyebrow">
+                <span className="tiny-square" /> MORE THAN A QUESTION BANK
+              </p>
+              <h2>
+                A conversation.
+                <br />
+                <span className="serif">With context.</span>
+              </h2>
+              <p>
+                Because your experience deserves more than generic questions. Every session starts with your
+                resume, and every answer shapes what comes next.
+              </p>
+              <ul className="feature-list">
+                <li>
+                  <span>
+                    <CheckCheck size={19} />
                   </span>
-                  <h3 className="mt-5 text-lg font-black">{feature.title}</h3>
-                  <p className="mt-3 text-sm leading-6 text-white/60">{feature.text}</p>
-                  <div className="mt-5 h-1 rounded-full bg-white/10">
-                    <div className={`h-full rounded-full ${['bg-mint', 'bg-cyan', 'bg-coral', 'bg-amber'][index]}`} style={{ width: `${72 + index * 6}%` }} />
+                  <div>
+                    <h3>Your projects. Your questions.</h3>
+                    <p>Explore the decisions and skills behind your actual work.</p>
                   </div>
-                </article>
-              ))}
+                </li>
+                <li>
+                  <span>
+                    <MessageCircle size={19} />
+                  </span>
+                  <div>
+                    <h3>Follow-ups that go somewhere.</h3>
+                    <p>Build on your answers and get comfortable going deeper.</p>
+                  </div>
+                </li>
+                <li>
+                  <span>
+                    <Sparkles size={19} />
+                  </span>
+                  <div>
+                    <h3>Useful feedback. Clear next steps.</h3>
+                    <p>Understand your answers through specific, practical coaching.</p>
+                  </div>
+                </li>
+              </ul>
+              <Link to="/app/resume" className="button button-lime">
+                Meet your next interview <ArrowUpRight size={18} />
+              </Link>
             </div>
-          </div>
-        </section>
-
-        <section id="workflow" className="py-14 text-white sm:py-20">
-          <div className="mx-auto grid max-w-7xl gap-8 px-3 sm:px-6 lg:grid-cols-[0.75fr_1.25fr] lg:px-8">
-            <div>
-              <p className="text-sm font-black uppercase tracking-[0.18em] text-mint">Standout features</p>
-              <h2 className="mt-3 text-4xl font-black">Built to look and feel investor-demo ready.</h2>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {standout.map((item) => (
-                <div key={item.text} className="rounded-lg border border-white/10 bg-white/10 p-5 shadow-glow transition hover:-translate-y-1 hover:bg-white/15">
-                  <item.icon className="text-amber" size={23} />
-                  <p className="mt-4 font-bold leading-6">{item.text}</p>
+            <motion.div
+              className="conversation-demo"
+              initial={reduced ? false : { opacity: 0, y: 40, rotate: 3 }}
+              whileInView={{ opacity: 1, y: 0, rotate: 0 }}
+              viewport={{ once: true, amount: 0.2 }}
+            >
+              <div className="demo-top">
+                <span>
+                  <AudioLines size={18} /> A conversation built around you
+                </span>
+                <span className="demo-example">ILLUSTRATIVE EXAMPLE</span>
+              </div>
+              <div className="demo-resume">
+                <FileText size={17} />
+                <div>
+                  <strong>From your resume</strong>
+                  <p>“Built a real-time collaboration app.”</p>
                 </div>
-              ))}
-            </div>
+                <Check size={17} />
+              </div>
+              <div className="demo-message">
+                <span className="demo-avatar ai-avatar">
+                  <AudioLines size={17} />
+                </span>
+                <div>
+                  <span>INTERPREPAI</span>
+                  <p>How did you keep updates in sync across users?</p>
+                </div>
+              </div>
+              <div className="demo-message user-message">
+                <span className="demo-avatar">YOU</span>
+                <div>
+                  <span>YOUR ANSWER</span>
+                  <p>
+                    I used WebSockets for real-time events, with optimistic updates to keep the UI responsive.
+                  </p>
+                </div>
+              </div>
+              <div className="followup-connector">
+                <span /> <span>THIS ANSWER SHAPES THE NEXT QUESTION</span>
+              </div>
+              <div className="demo-message followup-message">
+                <span className="demo-avatar ai-avatar">
+                  <AudioLines size={17} />
+                </span>
+                <div>
+                  <span>
+                    THE FOLLOW-UP <Sparkles size={12} />
+                  </span>
+                  <p>What happened when an optimistic update failed? How did you handle that?</p>
+                </div>
+              </div>
+              <div className="demo-bottom">
+                <span className="status-dot" /> A little deeper. A lot more prepared.
+              </div>
+            </motion.div>
           </div>
         </section>
-
-        <section id="platform" className="py-14 sm:py-20">
-          <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8">
-            <div className="grid gap-8 lg:grid-cols-[0.75fr_1.25fr]">
-              <div>
-                <p className="text-sm font-black uppercase tracking-[0.18em] text-coral">User outcomes</p>
-                <h2 className="page-title mt-3 text-4xl font-black">Built for candidates who need feedback they can act on.</h2>
-                <p className="mt-4 leading-7 text-white/60">Every round produces question-level scoring, coaching, visual-signal context, and a final decision-style report.</p>
-              </div>
-              <div className="grid gap-4 md:grid-cols-3">
-                {testimonials.map((item) => (
-                  <article key={item.name} className="glass shine-card rounded-lg p-5 shadow-card transition hover:-translate-y-1">
-                    <div className="flex items-center justify-between">
-                      <Quote className="text-coral" size={24} />
-                      <div className="flex gap-1 text-amber">
-                        {[1, 2, 3, 4, 5].map((star) => <Star key={star} size={14} fill="currentColor" />)}
-                      </div>
-                    </div>
-                    <p className="mt-5 text-sm font-semibold leading-6 text-white/70">{item.quote}</p>
-                    <div className="mt-5 border-t border-white/10 pt-4">
-                      <p className="font-black">{item.name}</p>
-                      <p className="mt-1 text-xs font-bold uppercase tracking-[0.12em] text-white/45">{item.role}</p>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </div>
+        <section className="practice-section section-wrap">
+          <div className="practice-statement">
+            <p className="eyebrow">PREPARATION, WITH INTENTION</p>
+            <h2>
+              You’ve done the work.
+              <br />
+              Now find the words.
+            </h2>
+            <p>A space to pause, practise, and turn your experience into answers you feel good about.</p>
           </div>
+          <div className="practice-notes">
+            <article>
+              <span>01</span>
+              <div>
+                <h3>Set your direction</h3>
+                <p>Choose your role, difficulty, and session length. Add a job description for more focus.</p>
+              </div>
+              <ArrowUpRight size={20} />
+            </article>
+            <article>
+              <span>02</span>
+              <div>
+                <h3>Prepare at your pace</h3>
+                <p>
+                  Type or dictate. Review before you submit. Return to your saved session when you’re ready.
+                </p>
+              </div>
+              <ArrowUpRight size={20} />
+            </article>
+            <article>
+              <span>03</span>
+              <div>
+                <h3>See your progress</h3>
+                <p>Keep your interview history and download feedback to take your next practice further.</p>
+              </div>
+              <ArrowUpRight size={20} />
+            </article>
+          </div>
+        </section>
+        <section id="faq" className="faq-section section-wrap">
+          <div>
+            <p className="eyebrow">
+              <span className="tiny-square" /> GOOD QUESTIONS
+            </p>
+            <h2>
+              A little more
+              <br />
+              <span className="serif">clarity.</span>
+            </h2>
+          </div>
+          <div className="faq-list">
+            {faqs.map(([q, a], i) => (
+              <article className={`faq-item ${faqOpen === i ? 'expanded' : ''}`} key={q}>
+                <h3>
+                  <button
+                    aria-expanded={faqOpen === i}
+                    aria-controls={`faq-${i}`}
+                    onClick={() => setFaqOpen(faqOpen === i ? null : i)}
+                  >
+                    {q}
+                    <Plus size={20} />
+                  </button>
+                </h3>
+                <div id={`faq-${i}`} hidden={faqOpen !== i}>
+                  <p>{a}</p>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+        <section className="cta-section section-wrap">
+          <div className="cta-spark" aria-hidden="true">
+            ✳
+          </div>
+          <p className="eyebrow">YOUR FUTURE SELF WILL THANK YOU.</p>
+          <h2>
+            Ready for your
+            <br />
+            <span className="serif">next chapter?</span>
+          </h2>
+          <p>Bring your resume. We’ll bring the questions.</p>
+          <Link to="/app/resume" className="button button-dark button-large">
+            Let’s make your next move <ArrowUpRight size={20} />
+          </Link>
+          <span className="cta-footnote">Your experience. Your pace. Your potential.</span>
         </section>
       </main>
+      <footer className="landing-footer section-wrap">
+        <div>
+          <Logo />
+          <p>
+            AI resume & interview platform.
+            <br />
+            Built for the possibilities ahead.
+          </p>
+        </div>
+        <div className="footer-links">
+          <a href="#how-it-works">How it works</a>
+          <a href="#faq">
+            FAQs <ChevronDown size={13} />
+          </a>
+          <Link to="/app">
+            Your workspace <ArrowRight size={14} />
+          </Link>
+        </div>
+        <span className="footer-copyright">
+          © {new Date().getFullYear()} INTERPREPAI
+          <br />A little preparation goes a long way.
+        </span>
+      </footer>
     </div>
   )
 }
