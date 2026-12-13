@@ -1531,6 +1531,10 @@ select:focus-visible {
 .account-name {
   font-size: 12px;
   font-weight: 700;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .workspace-content {
   width: 100%;
@@ -3430,19 +3434,27 @@ select {
   font-weight: 750;
   color: #566649;
 }
-.auth-divider {
+.auth-options {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  color: #566649;
-  font-size: 10px;
-  margin-top: 24px;
+  padding: 4px;
+  gap: 4px;
+  border: 1px solid #d0dbbf;
+  border-radius: 10px;
+  margin-bottom: 30px;
+  background: #f1f4e9;
 }
-.auth-divider > span {
-  height: 1px;
+.auth-options > a {
   flex: 1;
-  background: #e0e6d6;
+  padding: 12px;
+  border-radius: 7px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: #35432d;
+}
+.auth-options > a[aria-current='page'] {
+  background: #213d2c;
+  color: #fff;
 }
 .auth-form-wrap > .button {
   margin-top: 20px;

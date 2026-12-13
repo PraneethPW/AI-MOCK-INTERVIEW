@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { NavLink, Link, Outlet } from 'react-router-dom'
+import { NavLink, Link, Outlet, Navigate, useLocation } from 'react-router-dom'
 import { ArrowUpRight, FileText, House, LogOut, MessagesSquare, Menu, X, ShieldCheck } from 'lucide-react'
-import { api, ensureWorkspace, message, resetIdentity, type Identity } from '../lib/api'
+import { api, ensureWorkspace, message, type Identity } from '../lib/api'
 import { ErrorMessage, Loading, Logo } from './UI'
 import { IdentityContext } from '../lib/identity'
 const navigation = [
@@ -13,11 +13,14 @@ export default function AppShell() {
   const [identity, setIdentity] = useState<Identity | null>(null)
   const [error, setError] = useState('')
   const [open, setOpen] = useState(false)
+  const [checked, setChecked] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const [signingOut, setSigningOut] = useState(false)
+  const location = useLocation()
   const load = () => {
     setError('')
-    ensureWorkspace()
-      .then(setIdentity)
-      .catch((e) => setError(message(e)))
+    setChecked(false)
+    setAttempt((value) => value + 1)
   }
   useEffect(() => {
     let active = true
@@ -28,19 +31,57 @@ export default function AppShell() {
       .catch((e) => {
         if (active) setError(message(e))
       })
+      .finally(() => {
+        if (active) setChecked(true)
+      })
     return () => {
       active = false
     }
+  }, [attempt])
+  useEffect(() => {
+    const expired = () => {
+      setIdentity(null)
+      setError('')
+      setChecked(true)
+    }
+    const accountChanged = (event: StorageEvent) => {
+      if (event.key === 'interprepai:auth-change') window.location.reload()
+    }
+    window.addEventListener('interprepai:session-expired', expired)
+    window.addEventListener('storage', accountChanged)
+    return () => {
+      window.removeEventListener('interprepai:session-expired', expired)
+      window.removeEventListener('storage', accountChanged)
+    }
   }, [])
   async function logout() {
+    if (signingOut) return
+    setSigningOut(true)
     try {
       await api('/auth/logout', { method: 'POST' })
-      resetIdentity()
-      window.location.assign('/')
+      try {
+        localStorage.setItem('interprepai:auth-change', crypto.randomUUID())
+      } catch {
+        /* Sign-out still works when browser storage is unavailable. */
+      }
+      window.location.replace('/')
     } catch (e) {
       setError(message(e))
+      setSigningOut(false)
     }
   }
+  if (checked && !identity && !error)
+    return (
+      <Navigate to="/login" replace state={{ from: location.pathname + location.search + location.hash }} />
+    )
+  if (!identity)
+    return (
+      <main className="fatal-error">
+        <Logo />
+        <ErrorMessage retry={load}>{error}</ErrorMessage>
+        {!error && <Loading label="Opening your personal workspace…" />}
+      </main>
+    )
   return (
     <div className="workspace">
       <aside className={`sidebar ${open ? 'is-open' : ''}`}>
@@ -104,19 +145,15 @@ export default function AppShell() {
             <span>Make your next move.</span>
           </div>
           <div className="account-area">
-            {identity?.guest ? (
-              <Link to="/signup" className="button button-small button-outline">
-                Save to an account <ArrowUpRight size={14} />
-              </Link>
-            ) : identity ? (
-              <>
-                <span className="account-name">{identity.name}</span>
-                <button className="icon-button" onClick={logout} aria-label="Sign out">
-                  <LogOut size={18} />
-                </button>
-              </>
-            ) : null}
-            <span className="avatar">{identity?.guest ? 'Y' : identity?.name.slice(0, 1) || '…'}</span>
+            <span className="account-name" title={identity.name}>
+              {identity.name}
+            </span>
+            <span className="avatar" aria-hidden="true">
+              {identity.name.slice(0, 1)}
+            </span>
+            <button className="button button-small button-outline" onClick={logout} disabled={signingOut}>
+              <LogOut size={16} /> {signingOut ? 'Logging out…' : 'Log out'}
+            </button>
           </div>
         </header>
         <main className="workspace-content">

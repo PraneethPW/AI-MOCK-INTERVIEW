@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import { join } from 'node:path'
+import { register } from './auth'
 const spoken =
   'I used a retry queue with idempotency keys to prevent duplicate writes. I tested disconnected clients and verified that updates matched server state after reconnection.'
 async function browserSpeech(page: Page) {
@@ -26,6 +27,7 @@ async function browserSpeech(page: Page) {
   )
 }
 async function startVideo(page: Page) {
+  await register(page)
   await page.goto('/app/resume')
   await page.getByRole('button', { name: 'Try a sample resume' }).click()
   await page.getByRole('button', { name: 'Understand my resume' }).click()

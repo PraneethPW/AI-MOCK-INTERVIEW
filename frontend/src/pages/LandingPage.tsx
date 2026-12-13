@@ -30,7 +30,7 @@ const faqs = [
   ],
   [
     'Can I speak my answers?',
-    'Yes. Choose Video interview after uploading your resume, allow camera and microphone access, then record your spoken answer. Use a computer webcam or open the app on your phone for its front or rear camera. Audio is sent for transcription. Video stays in this browser for replay and download.',
+    'Yes. Choose Video interview after uploading your resume, allow camera and microphone access, then record your spoken answer. Use a computer webcam or open the app on your phone for its front or rear camera. Your browser turns speech into answer text where supported; you can also edit or type your answer. Video stays in this browser for replay and download.',
   ],
   [
     'What happens to my resume?',
@@ -38,7 +38,7 @@ const faqs = [
   ],
   [
     'Do I need an account to start?',
-    'You can begin in a guest workspace. Its history stays accessible in this browser for the session lifetime. Create an account to return from another device. Without an AI connection, clearly labelled practice mode remains available.',
+    'Yes. Create an account or log in to open your personal resume and interview space. Your resumes, interview history, and feedback are saved to your account so you can return from another device.',
   ],
 ]
 export default function LandingPage() {
@@ -76,7 +76,7 @@ export default function LandingPage() {
           <Link to="/login" className="sign-in-link">
             Log in
           </Link>
-          <Link to="/app/resume" className="button button-dark button-small">
+          <Link to="/login" className="button button-dark button-small">
             Get started <ArrowUpRight size={16} />
           </Link>
           <button
@@ -127,7 +127,7 @@ export default function LandingPage() {
               <br className="desktop-only" /> that listens, follows up, and helps you grow.
             </motion.p>
             <div className="hero-buttons">
-              <Link to="/app/resume" className="button button-dark button-large">
+              <Link to="/login" className="button button-dark button-large">
                 Prepare for your next move <ArrowUpRight size={20} />
               </Link>
               <a href="#how-it-works" className="circle-link">
@@ -139,7 +139,7 @@ export default function LandingPage() {
             </div>
             <div className="hero-fine">
               <span>
-                <Check size={14} /> Start without an account
+                <Check size={14} /> Your own preparation space
               </span>
               <span>
                 <Check size={14} /> Made around your resume
@@ -360,7 +360,7 @@ export default function LandingPage() {
                   </div>
                 </li>
               </ul>
-              <Link to="/app/resume" className="button button-lime">
+              <Link to="/login" className="button button-lime">
                 Meet your next interview <ArrowUpRight size={18} />
               </Link>
             </div>
@@ -504,7 +504,7 @@ export default function LandingPage() {
             <span className="serif">next chapter?</span>
           </h2>
           <p>Bring your resume. We’ll bring the questions.</p>
-          <Link to="/app/resume" className="button button-dark button-large">
+          <Link to="/login" className="button button-dark button-large">
             Let’s make your next move <ArrowUpRight size={20} />
           </Link>
           <span className="cta-footnote">Your experience. Your pace. Your potential.</span>
@@ -524,7 +524,7 @@ export default function LandingPage() {
           <a href="#faq">
             FAQs <ChevronDown size={13} />
           </a>
-          <Link to="/app">
+          <Link to="/login">
             Your workspace <ArrowRight size={14} />
           </Link>
         </div>

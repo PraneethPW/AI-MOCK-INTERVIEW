@@ -10,7 +10,7 @@ export default function DashboardPage() {
   const resumes = useResource<Resume[]>('/resumes')
   const interviews = useResource<Interview[]>('/interviews')
   const completed = interviews.data?.filter((i) => i.status === 'completed') || []
-  const name = user.guest ? 'your next chapter' : user.name.split(' ')[0]
+  const name = user.name.split(' ')[0]
   return (
     <>
       <PageTitle

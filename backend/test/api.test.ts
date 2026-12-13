@@ -1,5 +1,7 @@
 import { before, after, test } from 'node:test'
 import assert from 'node:assert/strict'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import Database from 'better-sqlite3'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { readFile, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -12,6 +14,7 @@ const base = `http://127.0.0.1:${port}/api`
 let server: ChildProcess
 let cookie = ''
 let ownerId = ''
+let otherCookie = ''
 let saved: Resume
 let session: Interview
 const fixture = await readFile(new URL('./fixtures/resume.txt', import.meta.url), 'utf8')
@@ -67,13 +70,37 @@ after(async () => {
   await stop()
   await rm(directory, { recursive: true, force: true })
 })
-test('anonymous requests require a workspace and cookies are HttpOnly', async () => {
-  assert.equal((await call('/resumes')).status, 401)
-  const guest = await call('/auth/guest', {}, 'POST')
-  assert.equal(guest.status, 201)
-  ownerId = guest.body.id
-  assert.match(guest.headers.get('set-cookie')!, /HttpOnly/i)
-  assert.match(guest.headers.get('set-cookie')!, /SameSite=Lax/i)
+test('anonymous and legacy guest sessions cannot access a workspace', async () => {
+  assert.equal((await call('/auth/me')).body, null)
+  for (const path of ['/resumes', '/interviews']) assert.equal((await call(path)).status, 401)
+  assert.equal((await call('/resumes', { resumeText: fixture })).status, 401)
+  assert.equal((await call('/auth/guest', {}, 'POST')).status, 404)
+  const token = randomBytes(32).toString('hex')
+  const db = new Database(join(directory, 'test.sqlite'))
+  try {
+    db.prepare('INSERT INTO interprepai_sessions(token_hash, owner, expires_at) VALUES (?, ?, ?)').run(
+      createHash('sha256').update(token).digest('hex'),
+      randomUUID(),
+      new Date(Date.now() + 60_000).toISOString(),
+    )
+  } finally {
+    db.close()
+  }
+  const legacy = `interprepai_session=${token}`
+  assert.equal((await call('/auth/me', undefined, 'GET', legacy)).body, null)
+  assert.equal((await call('/resumes', undefined, 'GET', legacy)).status, 401)
+})
+test('registration creates a personal account with HttpOnly session cookies', async () => {
+  const signup = await call('/auth/signup', {
+    name: 'Test Candidate',
+    email: 'test@example.com',
+    password: 'a-long-test-password',
+  })
+  assert.equal(signup.status, 201)
+  ownerId = signup.body.id
+  assert.equal(signup.body.email, 'test@example.com')
+  assert.match(signup.headers.get('set-cookie')!, /HttpOnly/i)
+  assert.match(signup.headers.get('set-cookie')!, /SameSite=Lax/i)
   assert.equal((await call('/auth/me')).body.id, ownerId)
 })
 test('invalid, oversized, unreadable and scanned resume uploads are rejected', async () => {
@@ -140,13 +167,21 @@ test('resume grounded questions adapt to answers and retries are idempotent', as
   assert.equal(stale.status, 409)
 })
 test('all sessions and resumes are scoped to their owner', async () => {
-  const other = await fetch(`${base}/auth/guest`, { method: 'POST' })
-  const otherCookie = other.headers.get('set-cookie')!.split(';')[0]
+  const other = await call(
+    '/auth/signup',
+    { name: 'Other Candidate', email: 'other@example.com', password: 'another-test-password' },
+    'POST',
+    '',
+  )
+  assert.equal(other.status, 201)
+  otherCookie = other.headers.get('set-cookie')!.split(';')[0]
   assert.equal((await call(`/interviews/${session.id}`, undefined, 'GET', otherCookie)).status, 404)
   assert.equal((await call(`/interviews/${session.id}`, undefined, 'DELETE', otherCookie)).status, 404)
   assert.equal((await call(`/interviews/${session.id}/complete`, {}, 'POST', otherCookie)).status, 404)
   assert.equal((await call(`/resumes/${saved.id}`, undefined, 'DELETE', otherCookie)).status, 404)
   assert.equal((await call('/interviews', undefined, 'GET', otherCookie)).body.length, 0)
+  assert.equal((await call('/resumes', undefined, 'GET', otherCookie)).body.length, 0)
+  assert.equal((await call('/auth/me', undefined, 'GET', otherCookie)).body.email, 'other@example.com')
   assert.equal(
     (
       await call(
@@ -170,8 +205,6 @@ test('video sessions validate metadata and protect audio transcription by owners
   body.set('questionId', session.questions.at(-1)!.id)
   const own = await call(`/interviews/${session.id}/transcribe`, body)
   assert.equal(own.status, 503)
-  const guest = await fetch(`${base}/auth/guest`, { method: 'POST' })
-  const otherCookie = guest.headers.get('set-cookie')!.split(';')[0]
   assert.equal((await call(`/interviews/${session.id}/transcribe`, body, 'POST', otherCookie)).status, 404)
   const invalid = new FormData()
   invalid.set('audio', new Blob(['bad'], { type: 'audio/webm' }), 'answer.webm')
@@ -224,14 +257,8 @@ test('session bounds, persistent reports, deletion guards and completion retries
   await start()
   assert.equal((await call(`/interviews/${session.id}`)).body.report.summary, session.report!.summary)
 })
-test('signup upgrades guest ownership and logout revokes the session', async () => {
-  const signup = await call('/auth/signup', {
-    name: 'Test Candidate',
-    email: 'test@example.com',
-    password: 'a-long-test-password',
-  })
-  assert.equal(signup.status, 201)
-  assert.equal(signup.body.id, ownerId)
+test('logout revokes the session and login restores only the account workspace', async () => {
+  assert.equal((await call('/auth/me')).body.id, ownerId)
   assert.ok((await call('/interviews')).body.some((i: Interview) => i.id === session.id))
   const old = cookie
   await call('/auth/logout', {}, 'POST')

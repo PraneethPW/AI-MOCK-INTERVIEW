@@ -11,7 +11,7 @@
 - Video interviews using a computer webcam or phone camera, with front/rear camera switching, microphone controls, spoken questions, and recorded answers. Typed practice remains available.
 - Browser speech recognition captures a transcript during video answers. Review it before submitting; nothing submits automatically.
 - Saved sessions, draft recovery within a browser tab, early completion, per-answer feedback, and downloadable Markdown reports.
-- Guest workspaces and optional accounts. Signing up keeps the current guest workspace; signing in brings guest progress into that account.
+- Account-only personal workspaces. Log in or register before uploading a resume or starting an interview. Resumes, interviews, and reports are isolated by account, with visible logout controls.
 - Postgres/Neon for hosted environments, with persistent SQLite for local development. No database account is required to try the app.
 - Explicit practice mode when AI is missing or unavailable. Local observations never invent numerical AI scores, ATS scores, camera measurements, or hiring decisions.
 

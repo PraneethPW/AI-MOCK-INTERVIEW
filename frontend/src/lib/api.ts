@@ -1,5 +1,5 @@
 export type Mode = 'ai' | 'practice'
-export type Identity = { id: string; name: string; email: string | null; guest: boolean }
+export type Identity = { id: string; name: string; email: string }
 export type Resume = {
   id: string
   version: number
@@ -75,7 +75,11 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   const data = await response
     .json()
     .catch(() => ({ message: 'The server could not be reached. Please try again.' }))
-  if (!response.ok) throw new ApiError(response.status, data.message || 'The request could not be completed.')
+  if (!response.ok) {
+    if (response.status === 401 && /^\/app(?:\/|$)/.test(window.location.pathname))
+      window.dispatchEvent(new Event('interprepai:session-expired'))
+    throw new ApiError(response.status, data.message || 'The request could not be completed.')
+  }
   return data as T
 }
 export const post = <T>(path: string, body?: unknown, signal?: AbortSignal) =>
@@ -84,19 +88,7 @@ export const post = <T>(path: string, body?: unknown, signal?: AbortSignal) =>
     signal,
     body: body instanceof FormData ? body : body === undefined ? undefined : JSON.stringify(body),
   })
-let identityRequest: Promise<Identity> | undefined
-export function ensureWorkspace() {
-  identityRequest ??= api<Identity | null>('/auth/me')
-    .then((user) => user || post<Identity>('/auth/guest'))
-    .catch((error) => {
-      identityRequest = undefined
-      throw error
-    })
-  return identityRequest
-}
-export function resetIdentity() {
-  identityRequest = undefined
-}
+export const ensureWorkspace = () => api<Identity | null>('/auth/me')
 export const message = (error: unknown) =>
   error instanceof Error ? error.message : 'Something went wrong. Please try again.'
 export const date = (value: string) =>
