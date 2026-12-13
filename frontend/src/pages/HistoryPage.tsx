@@ -1,3 +1,4 @@
+import { deleteRecordings } from '../lib/recordings'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, FileText, MessagesSquare, Plus, Trash2 } from 'lucide-react'
@@ -20,6 +21,7 @@ export default function HistoryPage() {
     setError('')
     try {
       await api(`/interviews/${id}`, { method: 'DELETE' })
+      await deleteRecordings(id).catch(() => {})
       setConfirm(null)
       sessions.reload()
     } catch (e) {

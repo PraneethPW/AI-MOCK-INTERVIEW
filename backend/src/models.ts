@@ -21,6 +21,8 @@ export type Question = {
 }
 export type Feedback = { score: number | null; strengths: string[]; improvements: string[] }
 export type Answer = {
+  inputMethod?: 'video' | 'text'
+  recordedSeconds?: number
   id: string
   requestId: string
   questionId: string
@@ -37,6 +39,7 @@ export type Report = {
   mode: Mode
 }
 export type Interview = {
+  format?: 'video' | 'text'
   id: string
   version: number
   resumeId: string

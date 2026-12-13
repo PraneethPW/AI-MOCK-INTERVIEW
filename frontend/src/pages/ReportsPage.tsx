@@ -1,3 +1,4 @@
+import LocalRecordings from '../components/LocalRecordings'
 import { Link, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -166,6 +167,7 @@ export default function ReportsPage() {
           Put it into practice <ArrowUpRight size={18} />
         </Link>
       </section>
+      <LocalRecordings interview={interview} />
       <section className="answer-review">
         <div className="panel-heading">
           <div>

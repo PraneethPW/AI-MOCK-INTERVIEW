@@ -159,6 +159,37 @@ test('all sessions and resumes are scoped to their owner', async () => {
     404,
   )
 })
+test('video sessions validate metadata and protect audio transcription by ownership', async () => {
+  assert.equal(session.format, 'video')
+  const body = new FormData()
+  body.set(
+    'audio',
+    new Blob([Buffer.concat([Buffer.from('1a45dfa3', 'hex'), Buffer.alloc(44)])], { type: 'audio/webm' }),
+    'answer.webm',
+  )
+  body.set('questionId', session.questions.at(-1)!.id)
+  const own = await call(`/interviews/${session.id}/transcribe`, body)
+  assert.equal(own.status, 503)
+  const guest = await fetch(`${base}/auth/guest`, { method: 'POST' })
+  const otherCookie = guest.headers.get('set-cookie')!.split(';')[0]
+  assert.equal((await call(`/interviews/${session.id}/transcribe`, body, 'POST', otherCookie)).status, 404)
+  const invalid = new FormData()
+  invalid.set('audio', new Blob(['bad'], { type: 'audio/webm' }), 'answer.webm')
+  invalid.set('questionId', session.questions.at(-1)!.id)
+  assert.equal((await call(`/interviews/${session.id}/transcribe`, invalid)).status, 400)
+  assert.equal(
+    (
+      await call(`/interviews/${session.id}/answers`, {
+        questionId: session.questions.at(-1)!.id,
+        requestId: crypto.randomUUID(),
+        text: 'Recorded answer metadata must be bounded.',
+        inputMethod: 'video',
+        recordedSeconds: 181,
+      })
+    ).status,
+    400,
+  )
+})
 test('session bounds, persistent reports, deletion guards and completion retries', async () => {
   assert.equal((await call(`/resumes/${saved.id}`, undefined, 'DELETE')).status, 409)
   for (let i = 1; i < 4; i++) {

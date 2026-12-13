@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -15,12 +15,16 @@ import {
   Send,
   Sparkles,
   Volume2,
+  Video,
+  Keyboard,
 } from 'lucide-react'
 import { EmptyState, ErrorMessage, Loading, ModeBadge, PageTitle } from '../components/UI'
 import { Orb } from '../components/Orb'
 import { message, post, type Interview, type Resume } from '../lib/api'
 import { useResource } from '../lib/useResource'
 import { useDictation } from '../lib/useDictation'
+import type { MediaState } from '../lib/useVideoInterview'
+const VideoInterviewPanel = lazy(() => import('../components/VideoInterviewPanel'))
 export default function InterviewPage() {
   const { id } = useParams()
   return id ? <SessionLoader key={id} id={id} /> : <Setup />
@@ -30,6 +34,7 @@ function Setup() {
   const [query] = useSearchParams()
   const [selected, setSelected] = useState(query.get('resume') || '')
   const [role, setRole] = useState(query.get('role') || 'Software Engineer')
+  const [format, setFormat] = useState<'video' | 'text'>('video')
   const [difficulty, setDifficulty] = useState('intermediate')
   const [length, setLength] = useState(6)
   const [jd, setJd] = useState('')
@@ -47,6 +52,7 @@ function Setup() {
     try {
       const session = await post<Interview>('/interviews', {
         resumeId,
+        format,
         role,
         difficulty,
         length,
@@ -101,6 +107,40 @@ function Setup() {
                 </option>
               ))}
             </select>
+            <fieldset className="interview-format-picker">
+              <legend>Interview format</legend>
+              <label className={`interview-format-choice ${format === 'video' ? 'selected' : ''}`}>
+                <input
+                  type="radio"
+                  name="interview-format"
+                  value="video"
+                  checked={format === 'video'}
+                  onChange={() => setFormat('video')}
+                  disabled={busy}
+                />
+                <Video size={21} />
+                <span>
+                  <strong>Video interview</strong>
+                  <small>Webcam or phone camera · Speak your answers</small>
+                </span>
+                <span className="format-recommended">RECOMMENDED</span>
+              </label>
+              <label className={`interview-format-choice ${format === 'text' ? 'selected' : ''}`}>
+                <input
+                  type="radio"
+                  name="interview-format"
+                  value="text"
+                  checked={format === 'text'}
+                  onChange={() => setFormat('text')}
+                  disabled={busy}
+                />
+                <Keyboard size={21} />
+                <span>
+                  <strong>Type or dictate</strong>
+                  <small>Practise without a camera</small>
+                </span>
+              </label>
+            </fieldset>
             <label className="field-label" htmlFor="interview-role">
               Target role
             </label>
@@ -188,7 +228,7 @@ function Setup() {
                 <Check size={16} /> Follow-ups shaped by your answers
               </li>
               <li>
-                <Check size={16} /> Type or dictate, then review
+                <Check size={16} /> Webcam or phone camera, with spoken answers
               </li>
               <li>
                 <Check size={16} /> Specific feedback to practise with
@@ -219,6 +259,10 @@ function draftValue(key: string) {
 }
 function Room({ initial }: { initial: Interview }) {
   const [interview, setInterview] = useState(initial)
+  const [format, setFormat] = useState<'video' | 'text'>(initial.format || 'text')
+  const [mediaState, setMediaState] = useState<MediaState>({ busy: false, recording: false })
+  const [videoJoined, setVideoJoined] = useState(false)
+  const [voiceEnabled, setVoiceEnabled] = useState(true)
   const question = interview.questions.at(-1)!
   const draftKey = `interprepai.draft.v1.${interview.id}.${question.id}`
   const [text, setText] = useState(() => draftValue(draftKey))
@@ -226,7 +270,13 @@ function Room({ initial }: { initial: Interview }) {
   const [error, setError] = useState('')
   const [ending, setEnding] = useState(false)
   const [speaking, setSpeaking] = useState(false)
-  const request = useRef<{ questionId: string; text: string; requestId: string } | null>(null)
+  const request = useRef<{
+    questionId: string
+    text: string
+    requestId: string
+    inputMethod: 'video' | 'text'
+    recordedSeconds?: number
+  } | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const navigate = useNavigate()
   const dictation = useDictation()
@@ -246,6 +296,21 @@ function Room({ initial }: { initial: Interview }) {
     },
     [],
   )
+  useEffect(() => {
+    if (format !== 'video' || !videoJoined || !voiceEnabled || ready || !window.speechSynthesis) return
+    const utterance = new SpeechSynthesisUtterance(question.text)
+    utterance.onstart = () => setSpeaking(true)
+    utterance.onend = () => setSpeaking(false)
+    utterance.onerror = () => setSpeaking(false)
+    window.speechSynthesis.cancel()
+    window.speechSynthesis.speak(utterance)
+    return () => {
+      utterance.onstart = null
+      utterance.onend = null
+      utterance.onerror = null
+      window.speechSynthesis.cancel()
+    }
+  }, [format, videoJoined, voiceEnabled, ready, question.id, question.text])
   function readQuestion() {
     if (!window.speechSynthesis) return
     if (speaking) {
@@ -261,7 +326,7 @@ function Room({ initial }: { initial: Interview }) {
   }
   async function submit(event: FormEvent) {
     event.preventDefault()
-    if (busy || text.trim().length < 10) return
+    if (busy || mediaState.busy || text.trim().length < 10) return
     dictation.stop()
     window.speechSynthesis?.cancel()
     setSpeaking(false)
@@ -272,7 +337,13 @@ function Room({ initial }: { initial: Interview }) {
       request.current.questionId !== question.id ||
       request.current.text !== text.trim()
     )
-      request.current = { questionId: question.id, text: text.trim(), requestId: crypto.randomUUID() }
+      request.current = {
+        questionId: question.id,
+        text: text.trim(),
+        requestId: crypto.randomUUID(),
+        inputMethod: mediaState.questionId === question.id && mediaState.seconds ? 'video' : 'text',
+        recordedSeconds: mediaState.questionId === question.id ? mediaState.seconds : undefined,
+      }
     try {
       const result = await post<Interview>(`/interviews/${interview.id}/answers`, request.current)
       setInterview(result)
@@ -291,7 +362,7 @@ function Room({ initial }: { initial: Interview }) {
     }
   }
   async function finish() {
-    if (busy) return
+    if (busy || mediaState.busy) return
     dictation.stop()
     setBusy(true)
     setError('')
@@ -349,6 +420,68 @@ function Room({ initial }: { initial: Interview }) {
           observations; it does not assign AI scores.
         </div>
       )}
+      <div className="interview-format-toolbar">
+        <span>
+          {format === 'video' ? (
+            <>
+              <Video size={16} /> Video interview · Webcam & phone camera
+            </>
+          ) : (
+            <>
+              <Keyboard size={16} /> Typed practice
+            </>
+          )}
+        </span>
+        <button
+          className="text-button"
+          type="button"
+          onClick={() => {
+            setFormat(format === 'video' ? 'text' : 'video')
+            setVideoJoined(false)
+            window.speechSynthesis?.cancel()
+            setSpeaking(false)
+          }}
+          disabled={busy || mediaState.busy}
+        >
+          {format === 'video' ? 'Switch to typed practice' : 'Switch to video interview'}{' '}
+          <ArrowUpRight size={14} />
+        </button>
+      </div>
+      {format === 'video' && (
+        <Suspense fallback={<Loading label="Opening your video room…" />}>
+          <VideoInterviewPanel
+            interviewId={interview.id}
+            questionId={question.id}
+            questionText={question.text}
+            busy={busy}
+            ready={ready}
+            speaking={speaking}
+            voiceEnabled={voiceEnabled}
+            onVoiceChange={(enabled) => {
+              setVoiceEnabled(enabled)
+              if (!enabled) {
+                window.speechSynthesis?.cancel()
+                setSpeaking(false)
+              }
+            }}
+            onReadQuestion={readQuestion}
+            onTranscript={updateText}
+            onState={setMediaState}
+            onJoined={(joined) => {
+              setVideoJoined(joined)
+              if (!joined) {
+                window.speechSynthesis?.cancel()
+                setSpeaking(false)
+              }
+            }}
+            onRecordStart={() => {
+              dictation.stop()
+              window.speechSynthesis?.cancel()
+              setSpeaking(false)
+            }}
+          />
+        </Suspense>
+      )}
       <div className="interview-layout">
         <section className="interview-main">
           <div className="panel question-panel">
@@ -371,7 +504,7 @@ function Room({ initial }: { initial: Interview }) {
                   className={`icon-button ${speaking ? 'active' : ''}`}
                   aria-label={speaking ? 'Stop reading question' : 'Read question aloud'}
                   onClick={readQuestion}
-                  disabled={busy}
+                  disabled={busy || mediaState.busy}
                 >
                   <Volume2 size={20} />
                 </button>
@@ -386,7 +519,7 @@ function Room({ initial }: { initial: Interview }) {
                   <span className="serif">That’s progress.</span>
                 </h2>
                 <p className="muted">Let’s bring your conversation together with feedback you can use.</p>
-                <button className="button button-dark" onClick={finish} disabled={busy}>
+                <button className="button button-dark" onClick={finish} disabled={busy || mediaState.busy}>
                   {busy ? (
                     <>
                       <LoaderCircle className="spin" size={18} /> Preparing your feedback…
@@ -422,6 +555,12 @@ function Room({ initial }: { initial: Interview }) {
                 <label htmlFor="answer">Your answer</label>
                 <span>Take a breath. Tell your story.</span>
               </div>
+              {format === 'video' && (
+                <p className="transcript-guidance">
+                  Your spoken answer appears here after recording. Review or edit the transcript before
+                  submitting.
+                </p>
+              )}
               <textarea
                 id="answer"
                 value={text}
@@ -430,7 +569,7 @@ function Room({ initial }: { initial: Interview }) {
                 minLength={10}
                 maxLength={6000}
                 required
-                disabled={busy}
+                disabled={busy || mediaState.busy}
                 autoComplete="off"
               />
               <div className="answer-toolbar">
@@ -442,7 +581,7 @@ function Room({ initial }: { initial: Interview }) {
                       onClick={() =>
                         dictation.listening ? dictation.stop() : dictation.start(text, updateText)
                       }
-                      disabled={busy}
+                      disabled={busy || mediaState.busy}
                     >
                       {dictation.listening ? <MicOff size={16} /> : <Mic size={16} />}{' '}
                       {dictation.listening ? 'Stop dictation' : 'Dictate'}
@@ -453,7 +592,7 @@ function Room({ initial }: { initial: Interview }) {
                 <button
                   type="submit"
                   className="button button-dark"
-                  disabled={busy || text.trim().length < 10}
+                  disabled={busy || mediaState.busy || text.trim().length < 10}
                 >
                   {busy ? (
                     <>
@@ -558,7 +697,7 @@ function Room({ initial }: { initial: Interview }) {
                     {interview.answers.length === 1 ? 'answer' : 'answers'}?
                   </p>
                   <div>
-                    <button className="text-button" onClick={finish} disabled={busy}>
+                    <button className="text-button" onClick={finish} disabled={busy || mediaState.busy}>
                       Yes, review <ArrowRight size={14} />
                     </button>
                     <button className="text-button" onClick={() => setEnding(false)}>
@@ -567,7 +706,11 @@ function Room({ initial }: { initial: Interview }) {
                   </div>
                 </>
               ) : (
-                <button className="text-button" onClick={() => setEnding(true)} disabled={busy}>
+                <button
+                  className="text-button"
+                  onClick={() => setEnding(true)}
+                  disabled={busy || mediaState.busy}
+                >
                   End & review this session <ArrowUpRight size={14} />
                 </button>
               )}

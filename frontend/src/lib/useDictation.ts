@@ -10,6 +10,7 @@ type Recognition = {
   onerror: ((event: { error: string }) => void) | null
   start: () => void
   abort: () => void
+  stop: () => void
 }
 declare global {
   interface Window {

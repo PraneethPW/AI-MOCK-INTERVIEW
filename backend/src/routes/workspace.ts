@@ -8,6 +8,7 @@ import { requireIdentity } from './auth.js'
 import { HttpError, type Resume, type Interview } from '../models.js'
 import { analyzeResume, buildReport, evaluateTurn, firstQuestion } from '../services/ai.js'
 import { extractResume } from '../services/extract.js'
+import { transcribeAudio } from '../services/transcribe.js'
 
 const router = Router()
 router.use(requireIdentity)
@@ -73,6 +74,7 @@ router.get('/interviews', async (req, res) =>
 )
 const setup = z.object({
   resumeId: id,
+  format: z.enum(['video', 'text']).default('video'),
   role: z.string().trim().min(2).max(120),
   difficulty: z.enum(['beginner', 'intermediate', 'advanced']).default('intermediate'),
   length: z.union([z.literal(4), z.literal(6), z.literal(8)]).default(6),
@@ -85,6 +87,7 @@ router.post('/interviews', aiLimit, async (req, res) => {
     id: randomUUID(),
     version: 0,
     resumeId: resume.id,
+    format: input.format,
     role: input.role,
     difficulty: input.difficulty,
     jobDescription: input.jobDescription,
@@ -114,10 +117,30 @@ async function exclusive<T>(key: string, fn: () => Promise<T>) {
     busy.delete(key)
   }
 }
+const audioUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 3 * 1024 * 1024, files: 1, fields: 1, fieldSize: 100 },
+})
+router.post('/interviews/:id/transcribe', aiLimit, audioUpload.single('audio'), async (req, res) => {
+  const interview = await getDocument<Interview>(req.identity!.id, 'interview', id.parse(req.params.id))
+  if (interview.status !== 'active') throw new HttpError(409, 'This session is no longer accepting answers.')
+  const questionId = id.parse(req.body.questionId)
+  if (interview.questions.at(-1)?.id !== questionId)
+    throw new HttpError(409, 'This question has changed. Refresh before recording again.')
+  if (!req.file) throw new HttpError(400, 'Record an answer before requesting a transcript.')
+  const text = await transcribeAudio(req.file.buffer, req.file.mimetype)
+  res.json({ text })
+})
 router.post('/interviews/:id/answers', aiLimit, async (req, res) => {
   const interviewId = id.parse(req.params.id)
   const input = z
-    .object({ questionId: id, requestId: id, text: z.string().trim().min(10).max(6000) })
+    .object({
+      questionId: id,
+      requestId: id,
+      text: z.string().trim().min(10).max(6000),
+      inputMethod: z.enum(['video', 'text']).default('text'),
+      recordedSeconds: z.number().int().min(1).max(180).optional(),
+    })
     .parse(req.body)
   const result = await exclusive(interviewId, async () => {
     const interview = await getDocument<Interview>(req.identity!.id, 'interview', interviewId)
@@ -134,6 +157,8 @@ router.post('/interviews/:id/answers', aiLimit, async (req, res) => {
     interview.answers.push({
       id: randomUUID(),
       requestId: input.requestId,
+      inputMethod: input.inputMethod,
+      recordedSeconds: input.inputMethod === 'video' ? input.recordedSeconds : undefined,
       questionId: input.questionId,
       text: input.text,
       feedback: turn.feedback,

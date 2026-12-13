@@ -28,6 +28,7 @@ app.use(
         'style-src': ["'self'", "'unsafe-inline'"],
         'font-src': ["'self'"],
         'img-src': ["'self'", 'data:'],
+        'media-src': ["'self'", 'blob:'],
         'connect-src': ["'self'"],
         'upgrade-insecure-requests': process.env.NODE_ENV === 'production' ? [] : null,
       },
@@ -90,7 +91,9 @@ app.use((error: unknown, _req: express.Request, res: express.Response, _next: ex
     return res.status(400).json({
       message:
         error.code === 'LIMIT_FILE_SIZE'
-          ? 'Your resume must be 5 MB or smaller.'
+          ? _req.path.endsWith('/transcribe')
+            ? 'Audio recordings must be 3 MB or smaller.'
+            : 'Your resume must be 5 MB or smaller.'
           : 'The upload could not be accepted. Use one PDF, DOCX, or TXT file.',
     })
   if (error instanceof HttpError) return res.status(error.status).json({ message: error.message })

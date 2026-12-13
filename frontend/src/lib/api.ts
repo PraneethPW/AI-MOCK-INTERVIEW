@@ -22,6 +22,8 @@ export type Question = {
 }
 export type Feedback = { score: number | null; strengths: string[]; improvements: string[] }
 export type Answer = {
+  inputMethod?: 'video' | 'text'
+  recordedSeconds?: number
   id: string
   requestId: string
   questionId: string
@@ -38,6 +40,7 @@ export type Report = {
   mode: Mode
 }
 export type Interview = {
+  format?: 'video' | 'text'
   id: string
   version: number
   resumeId: string
@@ -52,6 +55,13 @@ export type Interview = {
   mode: Mode
   createdAt: string
 }
+export class ApiError extends Error {
+  status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(`/api${path}`, {
     ...options,
@@ -65,12 +75,13 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   const data = await response
     .json()
     .catch(() => ({ message: 'The server could not be reached. Please try again.' }))
-  if (!response.ok) throw new Error(data.message || 'The request could not be completed.')
+  if (!response.ok) throw new ApiError(response.status, data.message || 'The request could not be completed.')
   return data as T
 }
-export const post = <T>(path: string, body?: unknown) =>
+export const post = <T>(path: string, body?: unknown, signal?: AbortSignal) =>
   api<T>(path, {
     method: 'POST',
+    signal,
     body: body instanceof FormData ? body : body === undefined ? undefined : JSON.stringify(body),
   })
 let identityRequest: Promise<Identity> | undefined

@@ -30,7 +30,7 @@ const faqs = [
   ],
   [
     'Can I speak my answers?',
-    'You can type every answer. In browsers that support speech recognition, you can also dictate, review the transcript, and submit it. Speech recognition may use your browser’s speech service. Audio and camera recordings are not stored by INTERPREPAI.',
+    'Yes. Choose Video interview after uploading your resume, allow camera and microphone access, then record your spoken answer. Use a computer webcam or open the app on your phone for its front or rear camera. Audio is sent for transcription. Video stays in this browser for replay and download.',
   ],
   [
     'What happens to my resume?',
@@ -446,7 +446,8 @@ export default function LandingPage() {
               <div>
                 <h3>Prepare at your pace</h3>
                 <p>
-                  Type or dictate. Review before you submit. Return to your saved session when you’re ready.
+                  Record on camera, type, or dictate. Review before you submit. Return to your saved session
+                  when you’re ready.
                 </p>
               </div>
               <ArrowUpRight size={20} />

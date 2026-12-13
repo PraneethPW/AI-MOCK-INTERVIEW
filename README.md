@@ -8,7 +8,8 @@
 - Resume analysis from PDF, DOCX, TXT, or pasted text. Review extracted content, detected skills, experience, and improvement suggestions before starting.
 - Interviews tailored to a resume, role, experience level, and optional job description. Choose 4, 6, or 8 questions, including follow-ups.
 - One question at a time. Each answer is evaluated with full conversation context; the next question follows up on the answer or explores another resume topic.
-- Typed answers, optional browser dictation, and optional read-aloud questions. Nothing submits automatically.
+- Video interviews using a computer webcam or phone camera, with front/rear camera switching, microphone controls, spoken questions, and recorded answers. Typed practice remains available.
+- Browser speech recognition captures a transcript during video answers. Review it before submitting; nothing submits automatically.
 - Saved sessions, draft recovery within a browser tab, early completion, per-answer feedback, and downloadable Markdown reports.
 - Guest workspaces and optional accounts. Signing up keeps the current guest workspace; signing in brings guest progress into that account.
 - Postgres/Neon for hosted environments, with persistent SQLite for local development. No database account is required to try the app.
@@ -76,6 +77,7 @@ AI answer scores are estimates of relevance, evidence, reasoning, and clarity on
 ## Privacy and limits
 
 - Resume files are processed in memory and not saved as uploaded files. Extracted text and interview content are saved in the user’s workspace.
+- Video answers are stored only in IndexedDB in the browser used for recording, with replay, download and deletion controls in the report. Videos are not uploaded to the server or synchronised across devices. Clearing site data or private-browser storage removes them. Download recordings you want to keep.
 - Uploads are limited to one file of 5 MB, 12 PDF pages, and 40,000 extracted characters. Password-protected, corrupt, or image-only resumes produce a useful error; OCR is not included.
 - AI processing sends text to the configured provider. Browser dictation may send speech to the browser vendor’s recognition service. Review dictated text before submitting.
 - Session cookies are HttpOnly, SameSite=Lax, and Secure in production, with a 30-day lifetime. Session tokens are hashed in storage. Passwords use bcrypt.
@@ -95,3 +97,13 @@ The `frontend` directory deploys to Vercel as a Vite application. Its `vercel.js
 Railway builds from the repository root using `backend/Dockerfile`, selected in the service build settings. The service healthcheck is `/api/health`, with restart on failure. The image contains only the API runtime. Configure `NODE_ENV=production`, `PORT=5050`, `DATABASE_URL`, `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `TRUST_PROXY=1`, and `CLIENT_URL` with the exact deployed frontend origins. Public health checks use `/api/health`.
 
 On Vercel use Root Directory `frontend`, Node 24, build command `npm run build`, output `dist`, and install command `cd .. && npm ci --ignore-scripts`. The frontend does not need the backend’s native SQLite dependency install scripts. If the Railway domain changes, update the proxy destination in `frontend/vercel.json`.
+
+## Video interview use
+
+After uploading a resume, choose **Video interview** (the default), start the session and click **Join video interview**. Allow camera and microphone access. On a computer select any webcam listed by the operating system; on a phone, open the same app URL and switch between front/rear cameras. Using a phone as a remote camera for a separate computer requires the operating system to expose that phone as a webcam; a separate phone-to-computer video link is not included.
+
+The current question remains visible above the camera preview. New questions can be read aloud. Click **Record answer**, speak, then **Stop & transcribe**. Each take is limited to 3 minutes. Review the video and transcript, edit the transcript if needed, then submit to receive an answer-aware follow-up. Your camera remains connected between questions and is released when you disconnect or leave the room.
+
+Browser speech recognition is the selected default (`VITE_VIDEO_TRANSCRIPTION_MODE=browser`). It may use the browser vendor’s speech service and depends on browser support and microphone permission. Use a browser with speech recognition enabled; browsers without it can still record video and accept a typed transcript. A server transcription adapter exists as an opt-in (`VITE_VIDEO_TRANSCRIPTION_MODE=server` with `OPENROUTER_TRANSCRIPTION_MODEL=openai/whisper-1`), but it is not used in the deployed browser mode. OpenRouter currently requires at least $0.50 account balance for audio.
+
+Camera access requires HTTPS or localhost and explicit browser permission. The app chooses supported WebM/Opus or MP4 audio/video containers at runtime. Automated camera tests use simulated media devices and simulated speech-service responses; they cover desktop/mobile layouts, front/rear switching, muted controls, WebM and MP4 recording, local persistence, playback/download, camera denial, follow-ups, and releasing camera tracks on exit. Physical phone cameras and browser-vendor speech services are not replaced by those tests.
